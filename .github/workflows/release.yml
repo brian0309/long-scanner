@@ -1,0 +1,96 @@
+name: Build and Release (Windows)
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (e.g. v1.0.0). Leave blank for v1.0.<run_number>'
+        required: false
+        default: ''
+      release_name:
+        description: 'Release title (defaults to tag)'
+        required: false
+        default: ''
+      prerelease:
+        description: 'Mark as pre-release'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  build-release:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install PyQt6 opencv-python numpy pywin32 pyinstaller
+
+      - name: Build single-file executable (no console)
+        shell: pwsh
+        run: |
+          pyinstaller `
+            --onefile `
+            --noconsole `
+            --clean `
+            --name "LongPageScanner" `
+            --hidden-import pythoncom `
+            --hidden-import win32com.client `
+            --hidden-import pywintypes `
+            main.py
+
+      - name: Determine release tag and title
+        id: meta
+        shell: pwsh
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          INPUT_TITLE: ${{ inputs.release_name }}
+        run: |
+          $tag = ("$env:INPUT_TAG").Trim()
+          if ([string]::IsNullOrEmpty($tag)) {
+            $tag = "v1.0.${{ github.run_number }}"
+          }
+          $title = ("$env:INPUT_TITLE").Trim()
+          if ([string]::IsNullOrEmpty($title)) {
+            $title = $tag
+          }
+          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "title=$title" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: LongPageScanner-windows
+          path: dist/LongPageScanner.exe
+
+      - name: Create GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.meta.outputs.tag }}
+          RELEASE_TITLE: ${{ steps.meta.outputs.title }}
+          IS_PRERELEASE: ${{ inputs.prerelease }}
+        run: |
+          $ghArgs = @(
+            "release", "create", $env:RELEASE_TAG,
+            "dist/LongPageScanner.exe",
+            "--title", $env:RELEASE_TITLE,
+            "--target", "${{ github.sha }}",
+            "--generate-notes"
+          )
+          if ($env:IS_PRERELEASE -eq "true") {
+            $ghArgs += "--prerelease"
+          }
+          gh @ghArgs
