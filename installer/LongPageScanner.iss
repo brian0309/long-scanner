@@ -3,7 +3,8 @@
 ; Built by GitHub Actions (.github/workflows/release.yml) from the
 ; PyInstaller single-file exe in dist\. To build locally instead:
 ;   1. pyinstaller --onefile --noconsole --icon assets\logo.ico `
-;        --add-data "assets\logo.png;assets" --name LongPageScanner main.py
+;        --add-data "assets\logo.png;assets" --add-data "assets\help1.png;assets" `
+;        --add-data "assets\help2.png;assets" --name LongPageScanner main.py
 ;   2. "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer\LongPageScanner.iss
 ; Override the version with:  ISCC.exe /DMyAppVersion=1.2.3 installer\LongPageScanner.iss
 ; All relative paths below are relative to this script's folder.

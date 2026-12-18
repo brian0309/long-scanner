@@ -88,6 +88,8 @@ jobs:
             --name "LongPageScanner" `
             --icon "assets/logo.ico" `
             --add-data "assets/logo.png;assets" `
+            --add-data "assets/help1.png;assets" `
+            --add-data "assets/help2.png;assets" `
             --add-data "about_info.json;." `
             --hidden-import pythoncom `
             --hidden-import win32com.client `

@@ -32,12 +32,12 @@ import numpy as np
 
 from PyQt6.QtCore import (Qt, QObject, QPointF, QRect, QMarginsF, QSettings, QSize, QSizeF,
                           QStandardPaths, QTimer, pyqtSignal)
-from PyQt6.QtGui import (QColor, QFont, QIcon, QImage, QPageLayout, QPageSize, QPainter,
-                         QPdfWriter, QPen, QPixmap, QPolygonF)
+from PyQt6.QtGui import (QColor, QFont, QIcon, QImage, QKeySequence, QPageLayout, QPageSize,
+                         QPainter, QPdfWriter, QPen, QPixmap, QPolygonF)
 from PyQt6.QtWidgets import (
     QApplication, QCheckBox, QComboBox, QDialog, QFileDialog, QFrame, QGraphicsScene,
     QGraphicsView, QHBoxLayout, QLabel, QMainWindow, QMessageBox, QProgressBar, QPushButton,
-    QSizePolicy, QSpinBox, QVBoxLayout, QWidget,
+    QScrollArea, QSizePolicy, QSpinBox, QVBoxLayout, QWidget,
 )
 
 def resource_path(*parts):
@@ -796,6 +796,118 @@ class AboutDialog(QDialog):
         lay.addLayout(row)
 
 
+class HelpImageLabel(QLabel):
+    """Help picture that emits clicked() when clicked (only if it has a pixmap)."""
+    clicked = pyqtSignal()
+
+    def mouseReleaseEvent(self, e):
+        super().mouseReleaseEvent(e)
+        pix = self.pixmap()
+        if (pix is not None and not pix.isNull() and e.button() == Qt.MouseButton.LeftButton
+                and self.rect().contains(e.position().toPoint())):
+            self.clicked.emit()
+
+
+class HelpDialog(QDialog):
+    """Help dialog: the two placement pictures (assets/help1.png, help2.png),
+    with a short guide to using the app below them. Images scale to the
+    dialog width and the content scrolls on small screens. Clicking a picture
+    opens it in the shared ZoomDialog (scroll-zoom in/out, drag to pan,
+    Fit / 100%, double-click toggles)."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setObjectName("root")                 # picks up the app theme
+        self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        self.setWindowTitle("Help - Long Page Scanner")
+        self.setWindowIcon(app_icon())
+        self.resize(760, 720)
+        self.setMinimumSize(640, 480)
+
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(20, 20, 20, 20)
+        lay.setSpacing(10)
+        lay.addWidget(label("How to scan a long page", "title"))
+        lay.addWidget(label("Click a picture to zoom in on it.", "muted"))
+
+        self.scroll = QScrollArea()
+        self.scroll.setWidgetResizable(True)
+        self.scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.scroll.viewport().setObjectName("root")   # theme background, not default grey
+        content = QWidget()
+        content.setObjectName("root")                 # picks up the app theme
+        body = QVBoxLayout(content)
+        body.setContentsMargins(0, 0, 8, 0)
+        body.setSpacing(12)
+
+        self._images = []                          # (label, original pixmap)
+        for filename, title in (("help1.png", "First scan"), ("help2.png", "Second scan")):
+            img = HelpImageLabel()
+            img.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            pix = QPixmap(str(resource_path("assets", filename)))
+            if pix.isNull():
+                img.setText(f"{filename} could not be loaded.")
+                img.setObjectName("muted")
+            else:
+                self._images.append((img, pix))
+                img.setCursor(Qt.CursorShape.PointingHandCursor)
+                img.setToolTip("Click to zoom in")
+                img.clicked.connect(lambda f=filename, t=title: self._open_zoom(f, t))
+            body.addWidget(img)
+
+        body.addWidget(label("USING THE APP", "section"))
+        steps = label(
+            "<b>1.</b>  Choose your scanner (<b>Refresh</b> or <b>Pick...</b>), then set the "
+            "resolution and colour mode - 300 dpi, Colour is a good default.<br>"
+            "<b>2.</b>  Scan the <b>top half</b> as in the first picture - press <b>Scan</b> on the "
+            "Top half card. You can also use <b>Open...</b> or drag and drop an existing scan "
+            "onto the card.<br>"
+            "<b>3.</b>  Slide the page and scan the <b>bottom half</b> as in the second picture. "
+            "The app merges the halves automatically (or press <b>Merge</b>).<br>"
+            "<b>4.</b>  Click any preview to zoom in and check the seam, then press "
+            "<b>Save...</b> to save the merged page as PNG, JPEG or PDF.<br><br>"
+            "Keep the page straight and its left edge in the same place for both scans. "
+            "If direct scanning fails, tick <b>Use Windows scan dialog</b>, or scan with "
+            "Epson Scan 2 and load the images with <b>Open...</b> If the seam is off, "
+            "try <b>Manual overlap</b> in the sidebar.", wrap=True)
+        body.addWidget(steps)
+        body.addStretch(1)
+
+        self.scroll.setWidget(content)
+        lay.addWidget(self.scroll, 1)
+
+        row = QHBoxLayout()
+        row.addStretch(1)
+        close_btn = button("Close", "primary")
+        close_btn.clicked.connect(self.close)
+        row.addWidget(close_btn)
+        lay.addLayout(row)
+
+    def _refit_images(self):
+        width = self.scroll.viewport().width() - 16
+        if width <= 0:
+            return
+        for img, pix in self._images:
+            w = min(width, pix.width())
+            img.setPixmap(pix.scaled(w, int(w * pix.height() / pix.width()),
+                                     Qt.AspectRatioMode.KeepAspectRatio,
+                                     Qt.TransformationMode.SmoothTransformation))
+
+    def _open_zoom(self, filename, title):
+        """Open a help picture in the shared ZoomDialog (zoom in/out, pan, Fit/100%)."""
+        try:
+            bgr = imread_unicode(str(resource_path("assets", filename)))
+        except Exception as e:
+            QMessageBox.warning(self, "Help image", str(e))
+            return
+        ZoomDialog(bgr, title, self).show()
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        self._refit_images()
+
+
 # --------------------------------------------------------------------------
 # Main window
 # --------------------------------------------------------------------------
@@ -914,6 +1026,11 @@ class MainWindow(QMainWindow):
         lay.addWidget(self.overlap)
 
         lay.addStretch(1)
+        self.help_btn = button("Help", "ghost")
+        self.help_btn.setToolTip("How to scan a long page")
+        self.help_btn.setShortcut(QKeySequence("F1"))
+        self.help_btn.clicked.connect(lambda: HelpDialog(self).show())
+        lay.addWidget(self.help_btn)
         self.about_btn = button("About", "ghost")
         self.about_btn.clicked.connect(lambda: AboutDialog(self).show())
         lay.addWidget(self.about_btn)

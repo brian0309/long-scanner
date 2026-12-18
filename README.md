@@ -14,6 +14,7 @@ A desktop utility for scanning long sheets (such as Folio `8.5 x 13 in` and Lega
 - **Zoomable Preview:** Click any preview card (Top, Bottom, or Merged) to inspect the result with pan, scroll-zoom, fit, and 100% actual-size controls.
 - **Export Options:** Save the merged page as `PNG`, `JPEG`, or `PDF` scaled to the selected DPI.
 - **Dark & Light Themes:** Toggle between Dark and Light UI themes in the sidebar.
+- **In-app Help:** The sidebar **Help** button (or `F1`) opens a dialog with the two page-placement pictures (`assets/help1.png`, `assets/help2.png`) and a short guide to using the app.
 
 ## Requirements
 
@@ -46,13 +47,13 @@ python main.py
 
 Releases include **`LongPageScannerSetup.exe`**, built with [Inno Setup](https://jrsoftware.org/isinfo.php) — a per-user install under `%LOCALAPPDATA%\Programs\LongPageScanner` with Start-menu (and optional desktop) shortcuts and an uninstaller. No Python required on the target machine.
 
-The installer is built by GitHub Actions (`.github/workflows/release.yml`, run manually via **Actions → Build and Release**): PyInstaller produces `dist\LongPageScanner.exe` (with `assets/logo.ico` as its icon and `assets/logo.png` bundled), then ISCC compiles `installer\LongPageScanner.iss` into `Output\LongPageScannerSetup.exe`, and both files are attached to the GitHub Release.
+The installer is built by GitHub Actions (`.github/workflows/release.yml`, run manually via **Actions → Build and Release**): PyInstaller produces `dist\LongPageScanner.exe` (with `assets/logo.ico` as its icon and `assets/logo.png`, `assets/help1.png` and `assets/help2.png` bundled), then ISCC compiles `installer\LongPageScanner.iss` into `Output\LongPageScannerSetup.exe`, and both files are attached to the GitHub Release.
 
 To build the installer locally you need Inno Setup 6 installed, then:
 
 ```powershell
 pip install PyQt6 opencv-python numpy pywin32 pyinstaller
-pyinstaller --onefile --noconsole --icon assets\logo.ico --add-data "assets\logo.png;assets" --name LongPageScanner main.py
+pyinstaller --onefile --noconsole --icon assets\logo.ico --add-data "assets\logo.png;assets" --add-data "assets\help1.png;assets" --add-data "assets\help2.png;assets" --name LongPageScanner main.py
 & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer\LongPageScanner.iss
 ```
 
