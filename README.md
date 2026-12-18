@@ -4,6 +4,8 @@
 
 A desktop utility for scanning long sheets (such as Folio `8.5 x 13 in` and Legal `8.5 x 14 in`) on an A4 flatbed scanner (built for Epson L3210) by scanning the top and bottom halves and automatically stitching them together.
 
+<p align="center"><img src="assets/screenshot.png" alt="Long Page Scanner — top and bottom halves merged into one long page" width="900"></p>
+
 ## Features
 
 - **Direct Windows Scanning (WIA):** Scan directly from connected WIA scanners with configurable DPI (`150`, `200`, `300`, `600`), color mode (`Color` / `Grayscale`), or via the Windows scan dialog fallback.
