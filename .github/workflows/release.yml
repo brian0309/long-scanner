@@ -38,20 +38,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install PyQt6 opencv-python numpy pywin32 pyinstaller
 
-      - name: Build single-file executable (no console)
-        shell: pwsh
-        run: |
-          pyinstaller `
-            --onefile `
-            --noconsole `
-            --clean `
-            --name "LongPageScanner" `
-            --hidden-import pythoncom `
-            --hidden-import win32com.client `
-            --hidden-import pywintypes `
-            main.py
-
-      - name: Determine release tag and title
+      - name: Determine release tag, title and version
         id: meta
         shell: pwsh
         env:
@@ -66,14 +53,50 @@ jobs:
           if ([string]::IsNullOrEmpty($title)) {
             $title = $tag
           }
+          # installer version: numeric dotted part of the tag (e.g. v1.2.3 -> 1.2.3)
+          $version = ($tag -replace '^v', '' -split '[^0-9.]+')[0].Trim('.')
+          if ([string]::IsNullOrWhiteSpace($version)) {
+            $version = "1.0.${{ github.run_number }}"
+          }
           "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           "title=$title" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: Build single-file executable (no console)
+        shell: pwsh
+        run: |
+          pyinstaller `
+            --onefile `
+            --noconsole `
+            --clean `
+            --name "LongPageScanner" `
+            --icon "assets/logo.ico" `
+            --add-data "assets/logo.png;assets" `
+            --hidden-import pythoncom `
+            --hidden-import win32com.client `
+            --hidden-import pywintypes `
+            main.py
+
+      - name: Install Inno Setup
+        shell: pwsh
+        run: choco install innosetup -y --no-progress
+
+      - name: Build Inno Setup installer
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { $iscc = "${env:ProgramFiles}\Inno Setup 6\ISCC.exe" }
+          & $iscc "/DMyAppVersion=${{ steps.meta.outputs.version }}" "installer\LongPageScanner.iss"
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed with exit code $LASTEXITCODE" }
+          if (-not (Test-Path "Output\LongPageScannerSetup.exe")) { throw "Installer Output\LongPageScannerSetup.exe was not created" }
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
           name: LongPageScanner-windows
-          path: dist/LongPageScanner.exe
+          path: |
+            dist/LongPageScanner.exe
+            Output/LongPageScannerSetup.exe
 
       - name: Create GitHub Release
         shell: pwsh
@@ -86,6 +109,7 @@ jobs:
           $ghArgs = @(
             "release", "create", $env:RELEASE_TAG,
             "dist/LongPageScanner.exe",
+            "Output/LongPageScannerSetup.exe",
             "--title", $env:RELEASE_TITLE,
             "--target", "${{ github.sha }}",
             "--generate-notes"

@@ -30,13 +30,25 @@ import numpy as np
 
 from PyQt6.QtCore import (Qt, QObject, QPointF, QRect, QMarginsF, QSettings, QSize, QSizeF,
                           QStandardPaths, QTimer, pyqtSignal)
-from PyQt6.QtGui import (QColor, QFont, QImage, QPageLayout, QPageSize, QPainter, QPdfWriter,
-                         QPen, QPixmap, QPolygonF)
+from PyQt6.QtGui import (QColor, QFont, QIcon, QImage, QPageLayout, QPageSize, QPainter,
+                         QPdfWriter, QPen, QPixmap, QPolygonF)
 from PyQt6.QtWidgets import (
     QApplication, QCheckBox, QComboBox, QDialog, QFileDialog, QFrame, QGraphicsScene,
     QGraphicsView, QHBoxLayout, QLabel, QMainWindow, QMessageBox, QProgressBar, QPushButton,
     QSizePolicy, QSpinBox, QVBoxLayout, QWidget,
 )
+
+def resource_path(*parts):
+    """Path to a bundled resource, whether run from source or from the frozen exe."""
+    base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
+    return base.joinpath(*parts)
+
+
+def app_icon():
+    """App/window icon from assets/logo.png, or an empty QIcon if it is missing."""
+    path = resource_path("assets", "logo.png")
+    return QIcon(str(path)) if path.exists() else QIcon()
+
 
 # --------------------------------------------------------------------------
 # WIA (Windows scanner access)
@@ -710,6 +722,7 @@ class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("Long Page Scanner")
+        self.setWindowIcon(app_icon())
         self.resize(1220, 780)
         self.setMinimumSize(1000, 660)
 
@@ -746,8 +759,22 @@ class MainWindow(QMainWindow):
         lay.setContentsMargins(18, 18, 18, 18)
         lay.setSpacing(8)
 
-        lay.addWidget(label("Long Page Scanner", "title"))
-        lay.addWidget(label("Epson L3210  -  A4 flatbed", "muted"))
+        head = QHBoxLayout()
+        head.setSpacing(10)
+        titles = QVBoxLayout()
+        titles.setSpacing(2)
+        titles.addWidget(label("Long Page Scanner", "title"))
+        titles.addWidget(label("Epson L3210  -  A4 flatbed", "muted"))
+        head.addLayout(titles, 1)
+        logo = QLabel()
+        logo.setFixedSize(44, 44)
+        logo.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        pix = QPixmap(str(resource_path("assets", "logo.png")))
+        if not pix.isNull():
+            logo.setPixmap(pix.scaled(44, 44, Qt.AspectRatioMode.KeepAspectRatio,
+                                      Qt.TransformationMode.SmoothTransformation))
+        head.addWidget(logo)
+        lay.addLayout(head)
         lay.addSpacing(10)
 
         lay.addWidget(label("SCANNER", "section"))
@@ -1158,6 +1185,8 @@ class MainWindow(QMainWindow):
 
 def main():
     app = QApplication(sys.argv)
+    app.setApplicationName("Long Page Scanner")
+    app.setWindowIcon(app_icon())
     app.setStyle("Fusion")
     app.setFont(QFont("Segoe UI", 10))
     win = MainWindow()
