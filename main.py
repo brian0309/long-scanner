@@ -16,6 +16,8 @@ Scanning uses Windows WIA. If direct scanning fails, tick "Use Windows scan dial
 or scan with Epson Scan 2 and load the images with "Open...".
 """
 
+import html
+import json
 import math
 import os
 import sys
@@ -48,6 +50,32 @@ def app_icon():
     """App/window icon from assets/logo.png, or an empty QIcon if it is missing."""
     path = resource_path("assets", "logo.png")
     return QIcon(str(path)) if path.exists() else QIcon()
+
+
+# Shown in the About dialog. The GitHub Actions build overwrites these by
+# baking an about_info.json (from the APP_AUTHOR_NAME / APP_CONTACT_EMAIL repo
+# variables + the release version) next to the exe; these are the fallbacks
+# when running from source or when the variables are unset.
+ABOUT_DEFAULTS = {
+    "author_name": "Brian Carlo",
+    "author_email": "you@example.com",
+    "version": "1.0.0",
+    "repo_url": "https://github.com/brian0309/long-scanner",
+}
+
+
+def load_about_info():
+    info = dict(ABOUT_DEFAULTS)
+    path = resource_path("about_info.json")
+    try:
+        baked = json.loads(path.read_text(encoding="utf-8-sig"))
+    except Exception:
+        return info
+    for key in info:
+        value = baked.get(key)
+        if isinstance(value, str) and value.strip():
+            info[key] = value.strip()
+    return info
 
 
 # --------------------------------------------------------------------------
@@ -701,6 +729,73 @@ class Bridge(QObject):
     phase = pyqtSignal(str)                      # live scan phase text
 
 
+class AboutDialog(QDialog):
+    """About / credits dialog. Name, email and version come from load_about_info()."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setObjectName("root")                 # picks up the app theme
+        self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        self.setWindowTitle("About Long Page Scanner")
+        self.setWindowIcon(app_icon())
+        self.setFixedWidth(440)
+        info = load_about_info()
+        name = html.escape(info["author_name"])
+        email = html.escape(info["author_email"])
+        repo = html.escape(info["repo_url"], quote=True)
+
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(24, 24, 24, 24)
+        lay.setSpacing(8)
+
+        logo = QLabel()
+        logo.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        pix = QPixmap(str(resource_path("assets", "logo.png")))
+        if not pix.isNull():
+            logo.setPixmap(pix.scaled(96, 96, Qt.AspectRatioMode.KeepAspectRatio,
+                                      Qt.TransformationMode.SmoothTransformation))
+        lay.addWidget(logo)
+
+        title = label("Long Page Scanner", "title")
+        title.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        lay.addWidget(title)
+        ver = label(f"Version {html.escape(info['version'])}", "muted")
+        ver.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        lay.addWidget(ver)
+
+        desc = label("Scan a long sheet in two halves on an A4 flatbed scanner "
+                     "(Folio 8.5 x 13 in / Legal 8.5 x 14 in) and stitch it into "
+                     "one page automatically.", wrap=True)
+        desc.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        lay.addWidget(desc)
+        lay.addSpacing(6)
+
+        credits_head = label("CREDITS", "section")
+        credits_head.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        lay.addWidget(credits_head)
+        accent = "#4f8cff" if getattr(parent, "dark", True) else "#2f6df6"
+        credits = QLabel(f"Created by <b>{name}</b><br>"
+                         f'<a href="mailto:{email}" style="color:{accent}">{email}</a><br>'
+                         f'<a href="{repo}" style="color:{accent}">github.com/brian0309/long-scanner</a>')
+        credits.setOpenExternalLinks(True)
+        credits.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        lay.addWidget(credits)
+
+        tech = label("Built with PyQt6, OpenCV and NumPy. "
+                     "Packaged with PyInstaller and Inno Setup.", "muted", wrap=True)
+        tech.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        lay.addWidget(tech)
+        lay.addSpacing(8)
+
+        row = QHBoxLayout()
+        row.addStretch(1)
+        close_btn = button("Close", "primary")
+        close_btn.clicked.connect(self.close)
+        row.addWidget(close_btn)
+        row.addStretch(1)
+        lay.addLayout(row)
+
+
 # --------------------------------------------------------------------------
 # Main window
 # --------------------------------------------------------------------------
@@ -819,6 +914,9 @@ class MainWindow(QMainWindow):
         lay.addWidget(self.overlap)
 
         lay.addStretch(1)
+        self.about_btn = button("About", "ghost")
+        self.about_btn.clicked.connect(lambda: AboutDialog(self).show())
+        lay.addWidget(self.about_btn)
         self.theme_btn = button("Light theme", "ghost")
         self.theme_btn.clicked.connect(self.toggle_theme)
         lay.addWidget(self.theme_btn)

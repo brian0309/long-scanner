@@ -66,3 +66,16 @@ python tools/make_logo.py
 ```
 
 It is used as the app/window icon, in the sidebar, as the PyInstaller exe icon, and as the installer icon.
+
+## Credits
+
+Created by **Brian Carlo** — [brian0309](https://github.com/brian0309)
+
+The name/email shown in the app's **About** dialog are baked in at build time: the workflow reads the repository variables `APP_AUTHOR_NAME` and `APP_CONTACT_EMAIL` (plus the release version), writes them to a generated `about_info.json`, and bundles it into the exe. Change them anytime with:
+
+```bash
+gh variable set APP_AUTHOR_NAME --body "Brian Carlo"
+gh variable set APP_CONTACT_EMAIL --body "you@example.com"
+```
+
+When running from source (or if the variables are unset), the app falls back to the defaults in `main.py` (`ABOUT_DEFAULTS`).

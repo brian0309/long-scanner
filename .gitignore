@@ -7,5 +7,6 @@ venv/
 dist/
 build/
 Output/
+about_info.json
 .DS_Store
 Thumbs.db
